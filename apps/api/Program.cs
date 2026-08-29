@@ -131,6 +131,13 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 var app = builder.Build();
 
 app.UseExceptionHandler();
+// Production images ship the SPA in ./wwwroot; in development the SPA runs on Vite.
+var spaRoot = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+if (Directory.Exists(spaRoot))
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
 app.UseCors("web");
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -157,6 +164,13 @@ app.MapGet("/healthz", async (AppDbContext db, CancellationToken ct) =>
     .WithTags("Health");
 
 await DbInitializer.InitializeAsync(app.Services, app.Environment, app.Logger);
+
+if (Directory.Exists(spaRoot))
+{
+    // Unknown /api routes must stay API 404s; everything else falls back to the SPA.
+    app.Map("/api/{**slug}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html");
+}
 
 app.Run();
 

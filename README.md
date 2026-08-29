@@ -51,6 +51,41 @@ In production an explicit `Auth__Password` is required.
 | E2E (browser) tests | `pnpm --dir apps/web exec playwright test` |
 | Regenerate API client | `pnpm api:generate` (API must be running) |
 | New EF migration | `dotnet ef migrations add <Name> --project apps/api -o Data/Migrations` |
+| Extraction evaluation (spec §39) | `python3 scripts/extraction_eval.py` (API running with AI configured) |
+
+## Connecting a real AI provider
+
+Copy `.env.example` to `.env` and fill in an OpenAI-compatible provider:
+
+```bash
+Ai__BaseUrl=https://api.openai.com/v1     # or any OpenAI-compatible endpoint
+Ai__ApiKey=sk-...
+Ai__Model=gpt-4o-mini                     # vision-capable model recommended for scans
+```
+
+Then run the API with the file loaded (`set -a; source .env; set +a; dotnet run --project apps/api`).
+Digital PDFs are processed with server-side text extraction; scanned pages and images use a
+vision model. Run the small extraction evaluation set against your provider with
+`python3 scripts/extraction_eval.py` (spec §39 — measures missing/incorrect/hallucinated fields).
+
+## Production deployment
+
+```bash
+cp .env.example .env   # set PHR_DOMAIN, PHR_DB_PASSWORD, Auth__Password
+docker compose -f compose.prod.yml up -d --build
+```
+
+One container serves the built SPA and API; Caddy fronts it with automatic HTTPS for
+`PHR_DOMAIN` (use `PHR_DOMAIN=":80"` for plain local HTTP). Data lives in named volumes
+(`phr_db_data`, `phr_filestore`).
+
+## CI / releases
+
+- `ci.yml` runs backend tests (Testcontainers), frontend checks and the Playwright e2e suite on every push/PR.
+- `release.yml` runs on `v*` tags: self-contained binaries for Linux/macOS/Windows, a multi-arch
+  Docker image on GHCR, and a GitHub release.
+- `eval.yml` (manual) runs the extraction evaluation against a real provider when repository
+  secrets `AI_BASE_URL` / `AI_API_KEY` are configured and the `AI_EVAL_ENABLED` variable is `true`.
 
 ## Documentation
 

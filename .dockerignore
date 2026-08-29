@@ -1,0 +1,15 @@
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/.git
+**/.env
+**/.env.*
+apps/api/data
+apps/api/filestore
+docs
+*.md
+!README.md

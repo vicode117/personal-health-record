@@ -1,31 +1,43 @@
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, ServerCrash } from "lucide-react";
+import { Suspense, lazy } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router";
 
 import { meOptions } from "@/api/queries";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
-import { DocumentsPage } from "@/pages/DocumentsPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { ReviewPage } from "@/pages/ReviewPage";
-import { AskPage } from "@/pages/AskPage";
-import { HealthLayout } from "@/pages/health/HealthLayout";
-import { LabResultsPage } from "@/pages/health/LabResultsPage";
-import { MedicationsPage } from "@/pages/health/MedicationsPage";
-import { ConditionsPage } from "@/pages/health/ConditionsPage";
-import { AllergiesPage } from "@/pages/health/AllergiesPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { NotFoundPage } from "@/pages/NotFoundPage";
-import { RecordDetailPage } from "@/pages/RecordDetailPage";
-import { RecordFormPage } from "@/pages/RecordFormPage";
-import { TimelinePage } from "@/pages/TimelinePage";
-import { TrashPage } from "@/pages/TrashPage";
+
+// Route-level code splitting: each page is its own chunk.
+const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const TimelinePage = lazy(() => import("@/pages/TimelinePage").then((m) => ({ default: m.TimelinePage })));
+const DocumentsPage = lazy(() => import("@/pages/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
+const ReviewPage = lazy(() => import("@/pages/ReviewPage").then((m) => ({ default: m.ReviewPage })));
+const AskPage = lazy(() => import("@/pages/AskPage").then((m) => ({ default: m.AskPage })));
+const RecordDetailPage = lazy(() => import("@/pages/RecordDetailPage").then((m) => ({ default: m.RecordDetailPage })));
+const RecordFormPage = lazy(() => import("@/pages/RecordFormPage").then((m) => ({ default: m.RecordFormPage })));
+const TrashPage = lazy(() => import("@/pages/TrashPage").then((m) => ({ default: m.TrashPage })));
+const NotFoundPage = lazy(() => import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
+const HealthLayout = lazy(() => import("@/pages/health/HealthLayout").then((m) => ({ default: m.HealthLayout })));
+const LabResultsPage = lazy(() => import("@/pages/health/LabResultsPage").then((m) => ({ default: m.LabResultsPage })));
+const MedicationsPage = lazy(() => import("@/pages/health/MedicationsPage").then((m) => ({ default: m.MedicationsPage })));
+const ConditionsPage = lazy(() => import("@/pages/health/ConditionsPage").then((m) => ({ default: m.ConditionsPage })));
+const AllergiesPage = lazy(() => import("@/pages/health/AllergiesPage").then((m) => ({ default: m.AllergiesPage })));
 
 function FullScreenMessage({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-3 text-muted-foreground">{children}</div>
     </div>
+  );
+}
+
+function PageLoading() {
+  return (
+    <FullScreenMessage>
+      <Loader2 className="size-6 animate-spin" />
+      <p className="text-sm">Loading…</p>
+    </FullScreenMessage>
   );
 }
 
@@ -66,23 +78,128 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/timeline" element={<TimelinePage />} />
-          <Route path="/documents" element={<DocumentsPage />} />
-          <Route path="/review" element={<ReviewPage />} />
-          <Route path="/ask" element={<AskPage />} />
-          <Route path="/health" element={<HealthLayout />}>
+          <Route
+            path="/"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <DashboardPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/timeline"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <TimelinePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/documents"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <DocumentsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/review"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <ReviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/ask"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <AskPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/health"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <HealthLayout />
+              </Suspense>
+            }
+          >
             <Route index element={<Navigate to="/health/labs" replace />} />
-            <Route path="labs" element={<LabResultsPage />} />
-            <Route path="medications" element={<MedicationsPage />} />
-            <Route path="conditions" element={<ConditionsPage />} />
-            <Route path="allergies" element={<AllergiesPage />} />
+            <Route
+              path="labs"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <LabResultsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="medications"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <MedicationsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="conditions"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <ConditionsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="allergies"
+              element={
+                <Suspense fallback={<PageLoading />}>
+                  <AllergiesPage />
+                </Suspense>
+              }
+            />
           </Route>
-          <Route path="/records/new" element={<RecordFormPage mode="create" />} />
-          <Route path="/records/:id" element={<RecordDetailPage />} />
-          <Route path="/records/:id/edit" element={<RecordFormPage mode="edit" />} />
-          <Route path="/trash" element={<TrashPage />} />
-          <Route path="*" element={<NotFoundPage />} />
+          <Route
+            path="/records/new"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <RecordFormPage mode="create" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/records/:id"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <RecordDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/records/:id/edit"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <RecordFormPage mode="edit" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/trash"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <TrashPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <Suspense fallback={<PageLoading />}>
+                <NotFoundPage />
+              </Suspense>
+            }
+          />
         </Route>
       </Route>
     </Routes>

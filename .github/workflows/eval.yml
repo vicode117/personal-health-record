@@ -1,0 +1,51 @@
+name: extraction-eval
+
+# Optional evaluation against a real AI provider (spec §39). Configure repository secrets
+# AI_BASE_URL, AI_API_KEY and (optionally) AI_MODEL, then run this workflow manually.
+on:
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    if: ${{ vars.AI_EVAL_ENABLED == 'true' }}
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: personal_health_records
+          POSTGRES_USER: phr
+          POSTGRES_PASSWORD: phr
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U phr -d personal_health_records"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+
+      - name: Start API with the real provider
+        env:
+          ConnectionStrings__Default: Host=localhost;Port=5432;Database=personal_health_records;Username=phr;Password=phr
+          Ai__BaseUrl: ${{ secrets.AI_BASE_URL }}
+          Ai__ApiKey: ${{ secrets.AI_API_KEY }}
+          Ai__Model: ${{ secrets.AI_MODEL || 'gpt-4o-mini' }}
+          Ai__EmbeddingModel: ${{ secrets.AI_EMBEDDING_MODEL || 'text-embedding-3-small' }}
+        run: |
+          dotnet run --project apps/api --no-build &
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8080/healthz && break
+            sleep 2
+          done
+
+      - name: Run extraction evaluation
+        env:
+          Ai__BaseUrl: ${{ secrets.AI_BASE_URL }}
+          Ai__ApiKey: ${{ secrets.AI_API_KEY }}
+          Ai__Model: ${{ secrets.AI_MODEL || 'gpt-4o-mini' }}
+          PHR_API_URL: http://localhost:8080
+        run: python3 scripts/extraction_eval.py --lenient

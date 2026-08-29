@@ -1,0 +1,64 @@
+# Production deployment: PostgreSQL + app + Caddy (automatic HTTPS).
+# Usage:
+#   cp .env.example .env   # set PHR_DOMAIN, Auth__Password, PHR_DB_PASSWORD, optionally Ai__*
+#   docker compose -f compose.prod.yml up -d --build
+# Caddy obtains Let's Encrypt certificates automatically for PHR_DOMAIN;
+# for plain local HTTP set PHR_DOMAIN=":80" in .env.
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PHR_DB_NAME:-personal_health_records}
+      POSTGRES_USER: ${PHR_DB_USER:-phr}
+      POSTGRES_PASSWORD: ${PHR_DB_PASSWORD:?set PHR_DB_PASSWORD in .env}
+    volumes:
+      - phr_db_data:/var/lib/postgresql/data
+      - ./infra/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PHR_DB_USER:-phr} -d ${PHR_DB_NAME:-personal_health_records}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=db;Port=5432;Database=${PHR_DB_NAME:-personal_health_records};Username=${PHR_DB_USER:-phr};Password=${PHR_DB_PASSWORD}
+      Auth__Username: ${Auth__Username:-admin}
+      Auth__Password: ${Auth__Password:?set Auth__Password in .env}
+      Storage__Root: /data/filestore
+      Ai__BaseUrl: ${Ai__BaseUrl:-}
+      Ai__ApiKey: ${Ai__ApiKey:-}
+      Ai__Model: ${Ai__Model:-gpt-4o-mini}
+      Ai__EmbeddingModel: ${Ai__EmbeddingModel:-text-embedding-3-small}
+      Cors__Origin: ${PHR_DOMAIN:-http://localhost}
+    volumes:
+      - phr_filestore:/data/filestore
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PHR_DOMAIN: ${PHR_DOMAIN:-:80}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  phr_db_data:
+  phr_filestore:
+  caddy_data:
+  caddy_config:

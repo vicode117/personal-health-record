@@ -138,6 +138,24 @@ export function EditDocumentDialog({
   );
 }
 
+/** Inline preview for image documents; broken or failed loads fall back to a file icon. */
+function DocumentThumbnail({ document }: { document: DocumentDto }) {
+  const [broken, setBroken] = useState(false);
+  if (broken || !document.mimeType.startsWith("image/")) {
+    return <FileText className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />;
+  }
+
+  return (
+    <img
+      src={`/api/documents/${document.id}/content`}
+      alt=""
+      loading="lazy"
+      onError={() => setBroken(true)}
+      className="mt-0.5 size-10 shrink-0 rounded-md border object-cover"
+    />
+  );
+}
+
 export function DocumentRow({
   document,
   showRecordLink = true,
@@ -154,7 +172,7 @@ export function DocumentRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-start gap-3">
-        <FileText className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <DocumentThumbnail document={document} />
         <div className="min-w-0">
           <a
             href={`/api/documents/${document.id}/content`}

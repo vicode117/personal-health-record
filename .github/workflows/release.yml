@@ -1,0 +1,114 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  artifacts:
+    name: build ${{ matrix.rid }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        rid: [linux-x64, linux-arm64, win-x64, osx-arm64]
+        include:
+          - rid: linux-x64
+            archive: personal-health-records-linux-x64.tar.gz
+          - rid: linux-arm64
+            archive: personal-health-records-linux-arm64.tar.gz
+          - rid: win-x64
+            archive: personal-health-records-win-x64.zip
+          - rid: osx-arm64
+            archive: personal-health-records-osx-arm64.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm version comes from the repo's packageManager field.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: actions/setup-dotnet@v4
+
+      - name: Build web
+        run: pnpm --dir apps/web install --frozen-lockfile && pnpm --dir apps/web build
+
+      - name: Publish API (self-contained)
+        run: dotnet publish apps/api/PersonalHealthRecords.Api.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o publish /p:PublishSingleFile=false
+
+      - name: Bundle SPA into the app
+        run: cp -r apps/web/dist publish/wwwroot
+
+      - name: Pack
+        run: |
+          cd publish
+          if [[ "${{ matrix.archive }}" == *.zip ]]; then
+            zip -r ../${{ matrix.archive }} .
+          else
+            tar czf ../${{ matrix.archive }} .
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
+
+  docker:
+    name: docker image (GHCR)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: github release
+    runs-on: ubuntu-latest
+    needs: [artifacts]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "Personal Health Records ${GITHUB_REF_NAME}" \
+            --generate-notes

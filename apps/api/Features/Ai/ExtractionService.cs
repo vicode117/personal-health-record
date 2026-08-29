@@ -55,12 +55,35 @@ public sealed class ExtractionService(
         try
         {
             var bytes = await ReadDocumentBytesAsync(document, cancellationToken);
-            var raw = await ai.CompleteAsync(
-                SystemPrompt(),
-                BuildUserPrompt(document),
-                bytes,
-                document.MimeType,
-                cancellationToken);
+
+            // Text-first: digital PDFs are sent as extracted text (works with any model and
+            // keeps grounding verbatim); scanned documents and images go to a vision model.
+            string userPrompt;
+            byte[]? image = null;
+            string imageMimeType = "";
+            if (document.MimeType == "application/pdf")
+            {
+                var pdfText = PdfTextExtractor.ExtractText(bytes);
+                if (pdfText is not null)
+                {
+                    var trimmed = pdfText.Length > 20_000 ? pdfText[..20_000] : pdfText;
+                    userPrompt = BuildTextPrompt(document, trimmed);
+                }
+                else
+                {
+                    userPrompt = BuildMetadataPrompt(document);
+                    image = bytes;
+                    imageMimeType = document.MimeType;
+                }
+            }
+            else
+            {
+                userPrompt = BuildMetadataPrompt(document);
+                image = bytes;
+                imageMimeType = document.MimeType;
+            }
+
+            var raw = await ai.CompleteAsync(SystemPrompt(), userPrompt, image, imageMimeType, cancellationToken);
 
             run.RawResponse = raw;
             foreach (var candidate in ParseCandidates(raw))
@@ -71,8 +94,8 @@ public sealed class ExtractionService(
             run.Status = ExtractionRunStatus.Completed;
             run.CompletedAt = DateTimeOffset.UtcNow;
             logger.LogInformation(
-                "Extraction run {RunId} for document {DocumentId} produced {Count} candidates",
-                run.Id, document.Id, run.Candidates.Count);
+                "Extraction run {RunId} for document {DocumentId} ({Mode}) produced {Count} candidates",
+                run.Id, document.Id, image is null ? "text" : "vision", run.Candidates.Count);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -98,12 +121,21 @@ public sealed class ExtractionService(
         return memory.ToArray();
     }
 
-    private static string BuildUserPrompt(Document document)
+    private static string BuildMetadataPrompt(Document document)
     {
         // Only document metadata goes into the prompt text — never patient-identifying context
         // beyond what the document itself contains.
         return $"Document file name: {document.OriginalFileName}\nDocument type: {document.DocumentType}\n"
-               + "Extract every structured entry this document contains.";
+               + "Extract every structured entry this document contains (see the attached page image).";
+    }
+
+    private static string BuildTextPrompt(Document document, string extractedText)
+    {
+        return $"Document file name: {document.OriginalFileName}\nDocument type: {document.DocumentType}\n\n"
+               + "The full text of the document follows. Extract every structured entry it contains.\n\n"
+               + "--- DOCUMENT TEXT START ---\n"
+               + extractedText
+               + "\n--- DOCUMENT TEXT END ---";
     }
 
     public static List<ExtractionCandidate> ParseCandidates(string raw)

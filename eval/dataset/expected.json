@@ -1,0 +1,72 @@
+{
+  "blood-test.pdf": {
+    "description": "Blood test report with three numeric lab results",
+    "candidates": [
+      {
+        "entryType": "LabResult",
+        "fields": {
+          "testName": "Glucose",
+          "value": "5.7",
+          "unit": "mmol/L",
+          "referenceRange": "3.9-5.6",
+          "abnormalFlag": "High",
+          "observedAt": "2026-08-28"
+        }
+      },
+      {
+        "entryType": "LabResult",
+        "fields": {
+          "testName": "Hemoglobin",
+          "value": "145",
+          "unit": "g/L",
+          "referenceRange": "130-175",
+          "abnormalFlag": "Normal"
+        }
+      },
+      {
+        "entryType": "LabResult",
+        "fields": {
+          "testName": "Creatinine",
+          "value": "68",
+          "unit": "umol/L",
+          "abnormalFlag": "Normal"
+        }
+      }
+    ]
+  },
+  "prescription.pdf": {
+    "description": "Prescription with one medication",
+    "candidates": [
+      {
+        "entryType": "Medication",
+        "fields": {
+          "name": "Amlodipine",
+          "dose": "5 mg",
+          "frequency": "once daily",
+          "route": "oral"
+        }
+      }
+    ]
+  },
+  "outpatient-report.pdf": {
+    "description": "Outpatient summary with one condition and one allergy",
+    "candidates": [
+      {
+        "entryType": "Condition",
+        "fields": {
+          "name": "Seasonal allergic rhinitis",
+          "status": "Active",
+          "diagnosedAt": "2026-07-14"
+        }
+      },
+      {
+        "entryType": "Allergy",
+        "fields": {
+          "substance": "Penicillin",
+          "reaction": "rash and hives",
+          "identifiedAt": "2019-03-01"
+        }
+      }
+    ]
+  }
+}

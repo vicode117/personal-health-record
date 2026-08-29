@@ -6,6 +6,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Load the developer's .env (AI credentials etc.) when present.
+if [ -f .env ]; then
+  set -a
+  . ./.env
+  set +a
+fi
+
 # Prefer a user-local .NET install (global.json pins SDK 10; system dotnet may be older).
 export PATH="$HOME/.dotnet:$PATH"
 
