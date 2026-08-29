@@ -25,9 +25,13 @@ public sealed class ApiTestFixture : IAsyncLifetime
 
     public HttpClient Client { get; private set; } = null!;
 
+    /// <summary>Isolated blob storage directory for this test run.</summary>
+    public string StorageRoot { get; private set; } = string.Empty;
+
     public async Task InitializeAsync()
     {
         await _dbContainer.StartAsync();
+        StorageRoot = Path.Combine(Path.GetTempPath(), "phr-test-storage-" + Guid.NewGuid().ToString("N"));
 
         Factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder =>
@@ -36,6 +40,7 @@ public sealed class ApiTestFixture : IAsyncLifetime
                 builder.UseSetting("Auth:Username", Username);
                 builder.UseSetting("Auth:Password", Password);
                 builder.UseSetting("RateLimiting:LoginPermitLimit", "1000");
+                builder.UseSetting("Storage:Root", StorageRoot);
                 builder.UseEnvironment("Testing");
             });
 
@@ -59,6 +64,10 @@ public sealed class ApiTestFixture : IAsyncLifetime
         Client.Dispose();
         await Factory.DisposeAsync();
         await _dbContainer.DisposeAsync();
+        if (Directory.Exists(StorageRoot))
+        {
+            Directory.Delete(StorageRoot, recursive: true);
+        }
     }
 }
 

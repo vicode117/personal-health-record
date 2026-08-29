@@ -1,20 +1,26 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, History, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, History, Link2, Link2Off, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import {
   auditActionLabels,
+  documentTypeLabels,
+  documentsListOptions,
   recordAuditOptions,
   recordOptions,
   recordSourceLabels,
   recordTypeLabels,
+  useAttachDocument,
   useDeleteRecord,
+  useDetachDocument,
   usePurgeRecord,
   useRestoreRecord,
 } from "@/api/queries";
 import { HttpError } from "@/api/client";
+import { DocumentRow } from "@/components/documents/DocumentDialogs";
+import { UploadDocumentDialog } from "@/components/documents/UploadDocumentDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +46,115 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
       <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-sm">{children}</dd>
     </div>
+  );
+}
+
+function RecordDocumentsSection({ recordId }: { recordId: string }) {
+  const queryClient = useQueryClient();
+  const documentsQuery = useQuery(documentsListOptions({ recordId }));
+  const unattachedQuery = useQuery(documentsListOptions({ unattached: true, pageSize: 100 }));
+  const attach = useAttachDocument();
+  const detach = useDetachDocument();
+  const [attachOpen, setAttachOpen] = useState(false);
+  const items = documentsQuery.data?.items ?? [];
+
+  return (
+    <Card className="mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-2 p-6 pb-0">
+        <div>
+          <CardTitle className="text-base">Documents</CardTitle>
+          <CardDescription>Original files that belong to this record.</CardDescription>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setAttachOpen(true)}>
+            <Link2 aria-hidden />
+            Attach existing
+          </Button>
+          <UploadDocumentDialog recordId={recordId} triggerLabel="Upload & attach" />
+        </div>
+      </div>
+      <CardContent>
+        {documentsQuery.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No documents attached to this record.</p>
+        ) : (
+          <div className="divide-y">
+            {items.map((document) => (
+              <div key={document.id} className="py-3 first:pt-0 last:pb-0">
+                <DocumentRow
+                  document={document}
+                  showRecordLink={false}
+                  actions={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Detach ${document.originalFileName}`}
+                      onClick={() =>
+                        detach.mutate(
+                          { recordId, documentId: document.id },
+                          {
+                            onSuccess: () => toast.success("Document detached."),
+                            onError: (error) => toast.error(error.message),
+                          },
+                        )
+                      }
+                    >
+                      <Link2Off className="text-muted-foreground" aria-hidden />
+                    </Button>
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+
+      <Dialog open={attachOpen} onOpenChange={setAttachOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Attach a document</DialogTitle>
+            <DialogDescription>Pick an uploaded document that is not attached to any record.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-80 divide-y overflow-y-auto">
+            {(unattachedQuery.data?.items ?? []).length === 0 ? (
+              <p className="py-4 text-sm text-muted-foreground">No unattached documents.</p>
+            ) : (
+              (unattachedQuery.data?.items ?? []).map((document) => (
+                <div key={document.id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{document.originalFileName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {documentTypeLabels[document.documentType]} · Uploaded {formatDateTime(document.uploadedAt)}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={attach.isPending}
+                    onClick={() =>
+                      attach.mutate(
+                        { recordId, documentId: document.id },
+                        {
+                          onSuccess: () => {
+                            setAttachOpen(false);
+                            toast.success("Document attached.");
+                            void queryClient.invalidateQueries({ queryKey: ["documents"] });
+                          },
+                          onError: (error) => toast.error(error.message),
+                        },
+                      )
+                    }
+                  >
+                    Attach
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }
 
@@ -199,6 +314,8 @@ export function RecordDetailPage() {
           </dl>
         </CardContent>
       </Card>
+
+      <RecordDocumentsSection recordId={record.id} />
 
       <Card>
         <CardHeader>

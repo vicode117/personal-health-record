@@ -18,8 +18,8 @@ coverage/
 .env.local
 .env.*.local
 
-# Local data
-data/
+# Local runtime data — uploaded blobs (case-sensitive name on purpose: see StorageOptions.Root)
+/apps/api/filestore/
 *.sqlite
 *.db
 

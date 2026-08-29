@@ -5,6 +5,7 @@ import { Navigate, Outlet, Route, Routes } from "react-router";
 import { meOptions } from "@/api/queries";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
+import { DocumentsPage } from "@/pages/DocumentsPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RecordDetailPage } from "@/pages/RecordDetailPage";
@@ -58,6 +59,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/" element={<TimelinePage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/records/new" element={<RecordFormPage mode="create" />} />
           <Route path="/records/:id" element={<RecordDetailPage />} />
           <Route path="/records/:id/edit" element={<RecordFormPage mode="edit" />} />

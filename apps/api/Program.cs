@@ -10,7 +10,9 @@ using PersonalHealthRecords.Api.Data;
 using PersonalHealthRecords.Api.Domain;
 using PersonalHealthRecords.Api.Features.Audit;
 using PersonalHealthRecords.Api.Features.Auth;
+using PersonalHealthRecords.Api.Features.Documents;
 using PersonalHealthRecords.Api.Features.Records;
+using PersonalHealthRecords.Api.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,6 +55,13 @@ builder.Services
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<IAuditService, AuditService>();
+
+// Uploaded originals are immutable blobs addressed by generated keys only.
+builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
+builder.Services.AddSingleton<IBlobStorage, LocalBlobStorage>();
+// The SPA is cookie-based with SameSite=Strict and a CORS allowlist; multipart uploads
+// come from fetch, not cross-site form posts, so per-endpoint antiforgery is not needed.
+builder.Services.AddAntiforgery();
 
 var corsOrigin = builder.Configuration["Cors:Origin"] ?? "http://localhost:5173";
 builder.Services.AddCors(options => options.AddPolicy("web", policy => policy
@@ -110,6 +119,7 @@ app.MapOpenApi();
 app.MapAuthEndpoints();
 app.MapRecordsEndpoints();
 app.MapTagsEndpoints();
+app.MapDocumentsEndpoints();
 
 app.MapGet("/healthz", async (AppDbContext db, CancellationToken ct) =>
         await db.Database.CanConnectAsync(ct)

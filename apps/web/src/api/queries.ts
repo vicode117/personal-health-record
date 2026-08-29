@@ -11,6 +11,40 @@ export type AuditEventDto = components["schemas"]["AuditEventDto"];
 export type RecordPage = components["schemas"]["PagedResultOfRecordDto"];
 export type MeResponse = components["schemas"]["MeResponse"];
 
+export type DocumentDto = components["schemas"]["DocumentDto"];
+export type DocumentType = components["schemas"]["DocumentType"];
+export type DocumentSource = components["schemas"]["DocumentSource"];
+
+export const DOCUMENT_TYPES = [
+  "LabReport",
+  "ImagingReport",
+  "Prescription",
+  "OutpatientReport",
+  "PhysicalExamination",
+  "DischargeSummary",
+  "VaccinationRecord",
+  "Other",
+] as const satisfies readonly DocumentType[];
+
+export const DOCUMENT_SOURCES = ["OriginalScan", "PortalDownload", "Other"] as const satisfies readonly DocumentSource[];
+
+export const documentTypeLabels: Record<DocumentType, string> = {
+  LabReport: "Lab report",
+  ImagingReport: "Imaging report",
+  Prescription: "Prescription",
+  OutpatientReport: "Outpatient report",
+  PhysicalExamination: "Physical examination",
+  DischargeSummary: "Discharge summary",
+  VaccinationRecord: "Vaccination record",
+  Other: "Other",
+};
+
+export const documentSourceLabels: Record<DocumentSource, string> = {
+  OriginalScan: "Original scan",
+  PortalDownload: "Portal download",
+  Other: "Other",
+};
+
 export const RECORD_TYPES = [
   "Encounter",
   "LabResult",
@@ -188,6 +222,157 @@ export function usePurgeRecord() {
       invalidateRecordData(queryClient);
       queryClient.removeQueries({ queryKey: ["records", "detail", id] });
     },
+  });
+}
+
+export type DocumentFilters = {
+  q?: string;
+  documentType?: DocumentType;
+  recordId?: string;
+  unattached?: boolean;
+  status?: "Active" | "Deleted" | "All";
+  page?: number;
+  pageSize?: number;
+};
+
+export function documentsListOptions(filters: DocumentFilters) {
+  const { status = "Active", pageSize = PAGE_SIZE, ...rest } = filters;
+  return queryOptions({
+    queryKey: ["documents", "list", status, rest, pageSize],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        api.GET("/api/documents", {
+          params: { query: { ...rest, status, pageSize } },
+          signal,
+        }),
+      ),
+  });
+}
+
+export function documentOptions(id: string) {
+  return queryOptions({
+    queryKey: ["documents", "detail", id],
+    queryFn: async ({ signal }) =>
+      unwrap(api.GET("/api/documents/{id}", { params: { path: { id } }, signal })),
+  });
+}
+
+function invalidateDocumentData(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ["documents"] });
+}
+
+export type UploadDocumentInput = {
+  file: File;
+  documentType: DocumentType;
+  documentDate?: string | null;
+  source: DocumentSource;
+  description?: string | null;
+  recordId?: string | null;
+  allowDuplicate?: boolean;
+};
+
+export function useUploadDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: UploadDocumentInput) => {
+      const body = new FormData();
+      body.append("file", input.file);
+      body.append("documentType", input.documentType);
+      if (input.documentDate) body.append("documentDate", input.documentDate);
+      body.append("source", input.source);
+      if (input.description) body.append("description", input.description);
+      if (input.recordId) body.append("recordId", input.recordId);
+      if (input.allowDuplicate) body.append("allowDuplicate", "true");
+      // The generated contract models the binary field as a string; FormData is the actual wire format.
+      return unwrap(api.POST("/api/documents", { body: body as unknown as { file: string } }));
+    },
+    onSuccess: (uploaded) => {
+      invalidateDocumentData(queryClient);
+      queryClient.setQueryData(["documents", "detail", uploaded.id], uploaded);
+    },
+  });
+}
+
+export type UpdateDocumentInput = {
+  documentType: DocumentType;
+  documentDate: string | null;
+  source: DocumentSource;
+  description: string | null;
+};
+
+export function useUpdateDocument(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: UpdateDocumentInput) =>
+      unwrap(api.PUT("/api/documents/{id}", { params: { path: { id } }, body: input })),
+    onSuccess: (updated) => {
+      invalidateDocumentData(queryClient);
+      queryClient.setQueryData(["documents", "detail", id], updated);
+    },
+  });
+}
+
+export function useDeleteDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { response, error } = await api.DELETE("/api/documents/{id}", { params: { path: { id } } });
+      assertOk(response, error);
+    },
+    onSuccess: () => invalidateDocumentData(queryClient),
+  });
+}
+
+export function useRestoreDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(api.POST("/api/documents/{id}/restore", { params: { path: { id } } })),
+    onSuccess: (restored) => {
+      invalidateDocumentData(queryClient);
+      queryClient.setQueryData(["documents", "detail", restored.id], restored);
+    },
+  });
+}
+
+export function usePurgeDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { response, error } = await api.POST("/api/documents/{id}/purge", { params: { path: { id } } });
+      assertOk(response, error);
+    },
+    onSuccess: (_result, id) => {
+      invalidateDocumentData(queryClient);
+      queryClient.removeQueries({ queryKey: ["documents", "detail", id] });
+    },
+  });
+}
+
+export function useAttachDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { recordId: string; documentId: string }) =>
+      unwrap(api.PUT("/api/records/{recordId}/documents/{documentId}", {
+        params: { path: { recordId: input.recordId, documentId: input.documentId } },
+      })),
+    onSuccess: (document) => {
+      invalidateDocumentData(queryClient);
+      queryClient.setQueryData(["documents", "detail", document.id], document);
+    },
+  });
+}
+
+export function useDetachDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { recordId: string; documentId: string }) => {
+      const { response, error } = await api.DELETE("/api/records/{recordId}/documents/{documentId}", {
+        params: { path: { recordId: input.recordId, documentId: input.documentId } },
+      });
+      assertOk(response, error);
+    },
+    onSuccess: () => invalidateDocumentData(queryClient),
   });
 }
 

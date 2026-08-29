@@ -3,10 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   dateInputToRangeEnd,
   dateInputToRangeStart,
+  formatBytes,
   formatDate,
   formatDateTime,
   isoToDatetimeLocal,
 } from "./format";
+
+describe("formatBytes", () => {
+  it("formats bytes and larger units", () => {
+    expect(formatBytes(18)).toBe("18 B");
+    expect(formatBytes(2048)).toBe("2.0 KB");
+    expect(formatBytes(5 * 1024 * 1024)).toBe("5.0 MB");
+    expect(formatBytes(3 * 1024 * 1024 * 1024)).toBe("3.0 GB");
+  });
+});
 
 describe("formatDate", () => {
   it("formats an ISO timestamp as a short date", () => {

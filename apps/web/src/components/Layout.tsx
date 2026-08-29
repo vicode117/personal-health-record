@@ -30,6 +30,9 @@ export function Layout() {
             <NavLink to="/" end className={navLinkClass}>
               Timeline
             </NavLink>
+            <NavLink to="/documents" className={navLinkClass}>
+              Documents
+            </NavLink>
             <NavLink to="/trash" className={navLinkClass}>
               Trash
             </NavLink>
