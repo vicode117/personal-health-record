@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using PersonalHealthRecords.Api.Domain;
 
@@ -9,6 +11,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<LabResult> LabResults => Set<LabResult>();
+    public DbSet<Medication> Medications => Set<Medication>();
+    public DbSet<Condition> Conditions => Set<Condition>();
+    public DbSet<Allergy> Allergies => Set<Allergy>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<AppUser> Users => Set<AppUser>();
 
@@ -87,6 +93,38 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(t => t.Name).IsUnique();
         });
 
+        // Structured health data shares the same shape: optional record link, optional source
+        // document (provenance), audit fields, soft delete. Columns stay relational; only
+        // free-text fields preserve the original wording verbatim.
+        ConfigureHealthEntry(modelBuilder.Entity<LabResult>(), "lab_results", x => x.DeletedAt == null, e =>
+        {
+            e.Property(x => x.TestName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Value).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Unit).HasMaxLength(50);
+            e.Property(x => x.ReferenceRange).HasMaxLength(200);
+            e.Property(x => x.AbnormalFlag).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => new { x.TestName, x.ObservedAt });
+        });
+        ConfigureHealthEntry(modelBuilder.Entity<Medication>(), "medications", x => x.DeletedAt == null, e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Dose).HasMaxLength(100);
+            e.Property(x => x.Frequency).HasMaxLength(100);
+            e.Property(x => x.Route).HasMaxLength(50);
+            e.HasIndex(x => x.EndedAt);
+        });
+        ConfigureHealthEntry(modelBuilder.Entity<Condition>(), "conditions", x => x.DeletedAt == null, e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        });
+        ConfigureHealthEntry(modelBuilder.Entity<Allergy>(), "allergies", x => x.DeletedAt == null, e =>
+        {
+            e.Property(x => x.Substance).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Severity).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reaction).HasMaxLength(500);
+        });
+
         modelBuilder.Entity<AuditEvent>(e =>
         {
             e.ToTable("audit_events");
@@ -103,5 +141,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(u => u.Username).HasMaxLength(100).IsRequired();
             e.HasIndex(u => u.Username).IsUnique();
         });
+    }
+
+    private static void ConfigureHealthEntry<TEntity>(
+        EntityTypeBuilder<TEntity> entity,
+        string table,
+        Expression<Func<TEntity, bool>> softDeleteFilter,
+        Action<EntityTypeBuilder<TEntity>> configure)
+        where TEntity : class
+    {
+        entity.ToTable(table);
+        entity.Property("Notes").HasMaxLength(2_000);
+        entity.Property("CreatedBy").HasMaxLength(100);
+        entity.Property("UpdatedBy").HasMaxLength(100);
+        entity.Property("DeletedBy").HasMaxLength(100);
+        entity.HasIndex("DeletedAt");
+        entity.HasQueryFilter(softDeleteFilter);
+        entity.HasOne("Record").WithMany().HasForeignKey("RecordId").OnDelete(DeleteBehavior.SetNull);
+        entity.HasOne("SourceDocument").WithMany().HasForeignKey("SourceDocumentId").OnDelete(DeleteBehavior.SetNull);
+        configure(entity);
     }
 }

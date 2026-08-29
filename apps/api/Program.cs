@@ -11,6 +11,7 @@ using PersonalHealthRecords.Api.Domain;
 using PersonalHealthRecords.Api.Features.Audit;
 using PersonalHealthRecords.Api.Features.Auth;
 using PersonalHealthRecords.Api.Features.Documents;
+using PersonalHealthRecords.Api.Features.HealthData;
 using PersonalHealthRecords.Api.Features.Records;
 using PersonalHealthRecords.Api.Storage;
 
@@ -120,6 +121,10 @@ app.MapAuthEndpoints();
 app.MapRecordsEndpoints();
 app.MapTagsEndpoints();
 app.MapDocumentsEndpoints();
+app.MapLabResultEndpoints();
+app.MapMedicationEndpoints();
+app.MapConditionEndpoints();
+app.MapAllergyEndpoints();
 
 app.MapGet("/healthz", async (AppDbContext db, CancellationToken ct) =>
         await db.Database.CanConnectAsync(ct)
