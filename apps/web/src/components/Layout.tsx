@@ -28,6 +28,9 @@ export function Layout() {
           </Link>
           <nav className="ml-auto flex items-center gap-1">
             <NavLink to="/" end className={navLinkClass}>
+              Dashboard
+            </NavLink>
+            <NavLink to="/timeline" className={navLinkClass}>
               Timeline
             </NavLink>
             <NavLink to="/documents" className={navLinkClass}>
@@ -35,6 +38,9 @@ export function Layout() {
             </NavLink>
             <NavLink to="/health" className={navLinkClass}>
               Health
+            </NavLink>
+            <NavLink to="/ask" className={navLinkClass}>
+              Ask
             </NavLink>
             <NavLink to="/trash" className={navLinkClass}>
               Trash

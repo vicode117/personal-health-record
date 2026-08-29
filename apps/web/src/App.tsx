@@ -6,6 +6,9 @@ import { meOptions } from "@/api/queries";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { DocumentsPage } from "@/pages/DocumentsPage";
+import { DashboardPage } from "@/pages/DashboardPage";
+import { ReviewPage } from "@/pages/ReviewPage";
+import { AskPage } from "@/pages/AskPage";
 import { HealthLayout } from "@/pages/health/HealthLayout";
 import { LabResultsPage } from "@/pages/health/LabResultsPage";
 import { MedicationsPage } from "@/pages/health/MedicationsPage";
@@ -63,8 +66,11 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<TimelinePage />} />
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/timeline" element={<TimelinePage />} />
           <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/review" element={<ReviewPage />} />
+          <Route path="/ask" element={<AskPage />} />
           <Route path="/health" element={<HealthLayout />}>
             <Route index element={<Navigate to="/health/labs" replace />} />
             <Route path="labs" element={<LabResultsPage />} />

@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${PHR_DB_NAME:-personal_health_records}
@@ -10,6 +10,7 @@ services:
       - "${PHR_DB_PORT:-5432}:5432"
     volumes:
       - phr_db_data:/var/lib/postgresql/data
+      - ./infra/db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PHR_DB_USER:-phr} -d ${PHR_DB_NAME:-personal_health_records}"]
       interval: 5s

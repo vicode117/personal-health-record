@@ -24,6 +24,11 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.11" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Prompt templates are version-controlled files embedded into the binary. -->
+    <EmbeddedResource Include="Prompts/**/*.md" />
   </ItemGroup>
 
 </Project>

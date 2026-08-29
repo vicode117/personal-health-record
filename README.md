@@ -1,11 +1,22 @@
 # Personal Health Records
 
 A self-hostable web application for managing one person's medical records: a chronological
-health timeline, documents, structured health data, and (later) optional AI assistance that
-is always subordinate to the original records.
+health timeline, documents, structured health data, and optional AI assistance that is always
+subordinate to the original records.
 
 This is a **personal health record manager**. It is not a medical device, does not provide
 diagnoses or treatment recommendations, and makes no compliance claims (HIPAA/GDPR/medical-grade).
+
+## Features
+
+- **Timeline** of medical records with tags, full-text search, and filters
+- **Documents**: immutable uploads (PDF/images), SHA-256 duplicate detection, secure downloads
+- **Health data**: lab results (original values/units/ranges preserved), medications, conditions, allergies
+- **AI extraction** (optional): upload → AI proposes entries → human review queue → confirmed data
+  with the source document attached as provenance. Off until `Ai__BaseUrl`/`Ai__ApiKey` are set.
+- **Ask my records** (optional): pgvector semantic search over your confirmed data with
+  streamed, source-cited answers (SSE)
+- **Audit history** for every meaningful change; trash with restore before anything is purged
 
 ## Stack
 

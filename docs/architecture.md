@@ -30,13 +30,22 @@ EF Core + PostgreSQL (Docker Compose)      File storage (Slice 2, IFileStorage a
 ## Deliberately excluded (spec §44)
 
 Redis, Kafka/RabbitMQ, Elasticsearch, microservices, CQRS/MediatR, event sourcing, Kubernetes,
-agent frameworks, separate vector DB. Semantic search will use PostgreSQL + pgvector if/when
-Slice 5 is implemented.
+agent frameworks. Semantic search uses PostgreSQL + pgvector (no separate vector DB).
 
-## Slice roadmap
+## AI architecture (Slices 4-5)
 
-1. **Basic records** (this slice): CRUD, timeline, tags, search, trash, audit.
-2. **Documents**: upload, metadata, secure download, attach to records, SHA-256 dedupe.
-3. **Structured health data**: LabResult, Medication, Condition, Allergy views.
-4. **AI extraction**: document → structured candidate → review screen → confirmed data.
-5. **Ask My Records**: semantic search + source-grounded answers (pgvector).
+- One boundary: `IAiClient` (OpenAI-compatible chat + embeddings). Business code never touches
+  a provider SDK; the whole feature stays disabled until `Ai__BaseUrl`/`Ai__ApiKey` are set.
+- **Extraction**: document → vision/chat call with a versioned embedded prompt
+  (`apps/api/Prompts/medical-extraction/system-v1.md`) → `ExtractionRun` + `ExtractionCandidate`
+  rows (payload stored verbatim, raw response kept as text) → human review (confirm / correct /
+  reject). Confirmed entries are created in the real tables with the source document attached
+  as provenance; candidates are never authoritative data.
+- **Ask my records**: `semantic_chunks` (pgvector `vector` column) built from confirmed data
+  only; top-k cosine search grounds an SSE-streamed answer that cites its sources with links
+  back to records and documents. Prompt + version + model recorded with every run.
+
+## Slice status
+
+1. **Basic records** ✅ 2. **Documents** ✅ 3. **Structured health data** ✅
+4. **AI extraction** ✅ 5. **Ask my records** ✅ (all behind the same auth + audit model)

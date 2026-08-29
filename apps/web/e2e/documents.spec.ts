@@ -10,7 +10,7 @@ test("upload a document, attach it to a record, and trash it", async ({ page }) 
   await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill("changeme");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   // Upload via the Documents page.
   await page.getByRole("navigation").getByRole("link", { name: "Documents" }).click();

@@ -15,6 +15,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Medication> Medications => Set<Medication>();
     public DbSet<Condition> Conditions => Set<Condition>();
     public DbSet<Allergy> Allergies => Set<Allergy>();
+    public DbSet<ExtractionRun> ExtractionRuns => Set<ExtractionRun>();
+    public DbSet<ExtractionCandidate> ExtractionCandidates => Set<ExtractionCandidate>();
+    public DbSet<SemanticChunk> SemanticChunks => Set<SemanticChunk>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<AppUser> Users => Set<AppUser>();
 
@@ -133,6 +136,46 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(a => a.Actor).HasMaxLength(100);
             e.Property(a => a.Details).HasColumnType("jsonb");
             e.HasIndex(a => new { a.EntityType, a.EntityId });
+        });
+
+        modelBuilder.Entity<ExtractionRun>(e =>
+        {
+            e.ToTable("extraction_runs");
+            e.Property(r => r.PromptKey).HasMaxLength(60).IsRequired();
+            e.Property(r => r.PromptVersion).HasMaxLength(20).IsRequired();
+            e.Property(r => r.Model).HasMaxLength(100).IsRequired();
+            e.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(r => r.ErrorMessage).HasMaxLength(1_000);
+            // Kept verbatim as text: model output may be malformed and must never be re-parsed as data.
+            e.Property(r => r.RawResponse);
+            e.Property(r => r.CreatedBy).HasMaxLength(100);
+            e.HasIndex(r => r.DocumentId);
+            e.HasIndex(r => r.Status);
+            e.HasOne(r => r.Document).WithMany().HasForeignKey(r => r.DocumentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExtractionCandidate>(e =>
+        {
+            e.ToTable("extraction_candidates");
+            e.Property(c => c.EntryType).HasMaxLength(20).IsRequired();
+            e.Property(c => c.Payload).HasColumnType("jsonb");
+            e.Property(c => c.DisplayName).HasMaxLength(300).IsRequired();
+            e.Property(c => c.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.ReviewedBy).HasMaxLength(100);
+            e.HasIndex(c => new { c.Status, c.RunId });
+            e.HasOne(c => c.Run).WithMany(r => r.Candidates).HasForeignKey(c => c.RunId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SemanticChunk>(e =>
+        {
+            e.ToTable("semantic_chunks");
+            e.Property(c => c.Kind).HasMaxLength(20).IsRequired();
+            e.Property(c => c.Text).IsRequired();
+            // Untyped vector column: dimensions come from the configured embedding model.
+            e.Property(c => c.Embedding).HasColumnType("vector");
+            e.Property(c => c.Model).HasMaxLength(100).IsRequired();
+            e.HasIndex(c => c.DocumentId);
+            e.HasIndex(c => c.RecordId);
         });
 
         modelBuilder.Entity<AppUser>(e =>

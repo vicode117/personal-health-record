@@ -9,9 +9,10 @@ test("login, create, find on the timeline, trash and restore a record", async ({
   await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill("changeme");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   // Create a record through the form.
+  await page.getByRole("navigation").getByRole("link", { name: "Timeline" }).click();
   await page.getByRole("link", { name: "New record" }).click();
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Date and time").fill("2026-08-20T09:30");

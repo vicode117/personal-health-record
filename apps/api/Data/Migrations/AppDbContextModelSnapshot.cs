@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using PersonalHealthRecords.Api.Data;
+using Pgvector;
 
 #nullable disable
 
@@ -362,6 +363,138 @@ namespace PersonalHealthRecords.Api.Data.Migrations
                     b.ToTable("documents", (string)null);
                 });
 
+            modelBuilder.Entity("PersonalHealthRecords.Api.Domain.ExtractionCandidate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ConfirmedEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_entry_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("EntryType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("entry_type");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<string>("ReviewedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_extraction_candidates");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_extraction_candidates_run_id");
+
+                    b.HasIndex("Status", "RunId")
+                        .HasDatabaseName("ix_extraction_candidates_status_run_id");
+
+                    b.ToTable("extraction_candidates", (string)null);
+                });
+
+            modelBuilder.Entity("PersonalHealthRecords.Api.Domain.ExtractionRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("PromptKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("prompt_key");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<string>("RawResponse")
+                        .HasColumnType("text")
+                        .HasColumnName("raw_response");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_extraction_runs");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_extraction_runs_document_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_extraction_runs_status");
+
+                    b.ToTable("extraction_runs", (string)null);
+                });
+
             modelBuilder.Entity("PersonalHealthRecords.Api.Domain.LabResult", b =>
                 {
                     b.Property<Guid>("Id")
@@ -662,6 +795,63 @@ namespace PersonalHealthRecords.Api.Data.Migrations
                     b.ToTable("record_tag", (string)null);
                 });
 
+            modelBuilder.Entity("PersonalHealthRecords.Api.Domain.SemanticChunk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<Vector>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("vector")
+                        .HasColumnName("embedding");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid?>("RecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("record_id");
+
+                    b.Property<Guid>("RefId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ref_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_semantic_chunks");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_semantic_chunks_document_id");
+
+                    b.HasIndex("RecordId")
+                        .HasDatabaseName("ix_semantic_chunks_record_id");
+
+                    b.ToTable("semantic_chunks", (string)null);
+                });
+
             modelBuilder.Entity("PersonalHealthRecords.Api.Domain.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -734,6 +924,30 @@ namespace PersonalHealthRecords.Api.Data.Migrations
                     b.Navigation("Record");
                 });
 
+            modelBuilder.Entity("PersonalHealthRecords.Api.Domain.ExtractionCandidate", b =>
+                {
+                    b.HasOne("PersonalHealthRecords.Api.Domain.ExtractionRun", "Run")
+                        .WithMany("Candidates")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_extraction_candidates_extraction_runs_run_id");
+
+                    b.Navigation("Run");
+                });
+
+            modelBuilder.Entity("PersonalHealthRecords.Api.Domain.ExtractionRun", b =>
+                {
+                    b.HasOne("PersonalHealthRecords.Api.Domain.Document", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_extraction_runs_documents_document_id");
+
+                    b.Navigation("Document");
+                });
+
             modelBuilder.Entity("PersonalHealthRecords.Api.Domain.LabResult", b =>
                 {
                     b.HasOne("PersonalHealthRecords.Api.Domain.MedicalRecord", "Record")
@@ -791,6 +1005,11 @@ namespace PersonalHealthRecords.Api.Data.Migrations
                     b.Navigation("Record");
 
                     b.Navigation("Tag");
+                });
+
+            modelBuilder.Entity("PersonalHealthRecords.Api.Domain.ExtractionRun", b =>
+                {
+                    b.Navigation("Candidates");
                 });
 #pragma warning restore 612, 618
         }

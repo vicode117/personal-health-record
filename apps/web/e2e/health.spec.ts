@@ -7,7 +7,7 @@ test("add a lab result and a medication through the health pages", async ({ page
   await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill("changeme");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   // Add a lab result with its original value, unit and reference range.
   await page.getByRole("navigation").getByRole("link", { name: "Health" }).click();

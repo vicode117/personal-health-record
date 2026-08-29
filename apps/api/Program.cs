@@ -8,6 +8,8 @@ using Microsoft.OpenApi;
 using PersonalHealthRecords.Api.Common;
 using PersonalHealthRecords.Api.Data;
 using PersonalHealthRecords.Api.Domain;
+using PersonalHealthRecords.Api.Features.Ai;
+using PersonalHealthRecords.Api.Features.Ask;
 using PersonalHealthRecords.Api.Features.Audit;
 using PersonalHealthRecords.Api.Features.Auth;
 using PersonalHealthRecords.Api.Features.Documents;
@@ -21,7 +23,7 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? "Host=localhost;Port=5432;Database=personal_health_records;Username=phr;Password=phr";
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention());
+    options.UseNpgsql(connectionString, npgsql => npgsql.UseVector()).UseSnakeCaseNamingConvention());
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -56,6 +58,25 @@ builder.Services
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddScoped<IAuditService, AuditService>();
+
+// AI boundary: a single OpenAI-compatible client behind IAiClient (spec §21).
+// Disabled until Ai__BaseUrl and Ai__ApiKey are configured.
+var aiOptions = builder.Configuration.GetSection("Ai").Get<AiOptions>() ?? new AiOptions();
+builder.Services.AddSingleton(aiOptions);
+builder.Services.AddScoped<ExtractionService>();
+builder.Services.AddScoped<AskService>();
+builder.Services.AddHttpClient<IAiClient, AiClient>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<AiOptions>();
+    client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+    if (!string.IsNullOrWhiteSpace(options.ApiKey))
+    {
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", options.ApiKey);
+    }
+
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
 
 // Uploaded originals are immutable blobs addressed by generated keys only.
 builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection("Storage"));
@@ -121,6 +142,8 @@ app.MapAuthEndpoints();
 app.MapRecordsEndpoints();
 app.MapTagsEndpoints();
 app.MapDocumentsEndpoints();
+app.MapExtractionEndpoints();
+app.MapAskEndpoints();
 app.MapLabResultEndpoints();
 app.MapMedicationEndpoints();
 app.MapConditionEndpoints();
