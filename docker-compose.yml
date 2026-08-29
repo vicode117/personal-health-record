@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PHR_DB_NAME:-personal_health_records}
+      POSTGRES_USER: ${PHR_DB_USER:-phr}
+      POSTGRES_PASSWORD: ${PHR_DB_PASSWORD:-phr}
+    ports:
+      - "${PHR_DB_PORT:-5432}:5432"
+    volumes:
+      - phr_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PHR_DB_USER:-phr} -d ${PHR_DB_NAME:-personal_health_records}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  phr_db_data:
